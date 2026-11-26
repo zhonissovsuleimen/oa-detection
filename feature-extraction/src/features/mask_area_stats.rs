@@ -7,13 +7,17 @@ impl FeatureSet for MaskAreaStats {
     "mask_area_stats"
   }
 
-  fn feature_names(&self) -> &[&str] {
-    &["mean_mask_area", "min_mask_area", "max_mask_area"]
+  fn feature_names(&self) -> Vec<String> {
+    vec![
+      "mean_mask_area".into(),
+      "min_mask_area".into(),
+      "max_mask_area".into(),
+    ]
   }
 
   fn extract(&self, slices: &[Slice]) -> Vec<Option<f32>> {
     if slices.is_empty() {
-      return vec![None; self.feature_names().len()];
+      return vec![None; 3];
     }
 
     let count = slices.len().min(8);

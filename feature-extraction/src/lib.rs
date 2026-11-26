@@ -1,12 +1,12 @@
+use crate::consts::DATASET_PATH;
 use image::GrayImage;
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
 
+pub mod consts;
 pub mod exporter;
 pub mod features;
-
-const DATASET_PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../dataset/");
 
 pub struct Slice {
   pub number: u32,
@@ -21,7 +21,7 @@ pub struct Patient {
 pub trait FeatureSet {
   fn name(&self) -> &str;
 
-  fn feature_names(&self) -> &[&str];
+  fn feature_names(&self) -> Vec<String>;
 
   fn extract(&self, slices: &[Slice]) -> Vec<Option<f32>>;
 }

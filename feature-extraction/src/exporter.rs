@@ -83,7 +83,8 @@ impl Exporter {
 
       let mut columns = HashSet::new();
       let mut attributes = String::new();
-      for &column in set.feature_names() {
+      let names = set.feature_names();
+      for column in &names {
         if column.trim().is_empty()
           || column.chars().any(char::is_control)
           || TARGETS.iter().any(|&(target, _, _)| target == column)
@@ -101,7 +102,7 @@ impl Exporter {
           classes.join(",")
         )
       });
-      tables.push(tables_for_set);
+      tables.push((names.len(), tables_for_set));
     }
 
     for patient in patients {
@@ -112,13 +113,13 @@ impl Exporter {
       if labels.iter().all(Option::is_none) {
         continue;
       }
-      for (&set, outputs) in feature_sets.iter().zip(&mut tables) {
+      for (&set, (column_count, outputs)) in feature_sets.iter().zip(&mut tables) {
         let values = set.extract(&patient.slices);
-        if values.len() != set.feature_names().len() {
+        if values.len() != *column_count {
           return Err(
             format!(
               "Expected {} values for {}, got {} for case {}",
-              set.feature_names().len(),
+              column_count,
               set.name(),
               values.len(),
               patient.id
@@ -147,7 +148,7 @@ impl Exporter {
       }
     }
 
-    for (&set, outputs) in feature_sets.iter().zip(tables) {
+    for (&set, (_, outputs)) in feature_sets.iter().zip(tables) {
       let directory = self.output_root.join(set.name());
       fs::create_dir_all(&directory)?;
       for ((_, filename, _), contents) in TARGETS.iter().zip(outputs) {
