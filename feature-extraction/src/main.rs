@@ -1,7 +1,7 @@
 use feature_extraction::{
   FeatureSet,
   exporter::Exporter,
-  features::{GapWidthCounts, MaskAreaStats},
+  features::{GapWidthBands, GapWidthCounts, GapWidthProportions, MaskAreaStats},
   read_dataset,
 };
 use std::path::Path;
@@ -9,7 +9,12 @@ use std::path::Path;
 fn main() -> Result<(), Box<dyn std::error::Error>> {
   let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
 
-  let feature_sets: &[&dyn FeatureSet] = &[&MaskAreaStats, &GapWidthCounts];
+  let feature_sets: &[&dyn FeatureSet] = &[
+    &MaskAreaStats,
+    &GapWidthCounts,
+    &GapWidthBands,
+    &GapWidthProportions,
+  ];
 
   let exporter = Exporter::new(
     &root.join("dataset/knee_labels.csv"),
