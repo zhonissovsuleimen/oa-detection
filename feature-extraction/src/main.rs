@@ -2,10 +2,10 @@ use feature_extraction::{
   FeatureSet,
   exporter::Exporter,
   features::{
-    BoneContours, BoneFlare, BoneProfileAndGapPatches, BoneProfileNearGap, BoneWidthsFixedRows,
-    GapCurvature, GapThresholdSweep, GapWidthBands, GapWidthCounts, GapWidthProportions,
-    GigaKneeFeatures, JointMarginShape, JointMaskStrips, JointSpaceProfile, MaskAreaStats,
-    NarrowGapPatches, NearestGapPatches, TibialRidge,
+    BoneContours, BoneFlare, BoneProfileAndGapPatches, BoneProfileNearGap, BoneSectionSpectrum,
+    BoneWidthsFixedRows, GapCurvature, GapThresholdSweep, GapWidthBands, GapWidthCounts,
+    GapWidthProportions, GigaKneeFeatures, JointMarginShape, JointMaskStrips, JointSpaceProfile,
+    MaskAreaStats, NarrowGapPatches, NearestGapPatches, RegisteredBoneProfile, TibialRidge,
   },
   read_dataset,
 };
@@ -32,6 +32,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     &BoneContours,
     &JointMarginShape,
     &JointSpaceProfile,
+    &BoneSectionSpectrum,
+    &RegisteredBoneProfile,
     &GigaKneeFeatures,
   ];
 

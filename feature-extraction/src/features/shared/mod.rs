@@ -1,6 +1,12 @@
 pub mod surface_grid;
 
 use crate::consts::{BRIGHT_MASK_PIXEL, MASK_WIDTH};
+use std::ops::Range;
+
+pub fn band_range(length: usize, count: usize, band: usize) -> Range<usize> {
+  let boundary = |i: usize| i * (length / count) + i.min(length % count);
+  boundary(band)..boundary(band + 1)
+}
 
 pub fn bone_cross_section(pixels: &[u8], row: usize) -> (usize, usize) {
   let image_width = MASK_WIDTH as usize;
