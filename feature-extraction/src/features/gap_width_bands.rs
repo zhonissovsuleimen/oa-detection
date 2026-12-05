@@ -1,6 +1,6 @@
 use crate::{
   FeatureSet, Slice,
-  consts::{MASK_HEIGHT, MASK_WIDTH, SLICES_PER_KNEE},
+  consts::{BRIGHT_MASK_PIXEL, MASK_HEIGHT, MASK_WIDTH, SLICES_PER_KNEE},
 };
 
 pub struct GapWidthBands;
@@ -39,7 +39,7 @@ impl FeatureSet for GapWidthBands {
     for slice in slices[first_slice..end_slice].iter().step_by(4) {
       for x in 0..MASK_WIDTH {
         let mut bright_rows =
-          (first_row..end_row).filter(|&y| slice.image.get_pixel(x, y)[0] >= 224);
+          (first_row..end_row).filter(|&y| slice.image.get_pixel(x, y)[0] >= BRIGHT_MASK_PIXEL);
         let Some(mut previous) = bright_rows.next() else {
           continue;
         };
