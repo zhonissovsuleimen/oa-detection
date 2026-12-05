@@ -4,7 +4,8 @@ use feature_extraction::{
   features::{
     BoneContours, BoneFlare, BoneProfileAndGapPatches, BoneProfileNearGap, BoneWidthsFixedRows,
     GapCurvature, GapThresholdSweep, GapWidthBands, GapWidthCounts, GapWidthProportions,
-    JointMaskStrips, MaskAreaStats, NarrowGapPatches, NearestGapPatches, TibialRidge,
+    GigaKneeFeatures, JointMaskStrips, MaskAreaStats, NarrowGapPatches, NearestGapPatches,
+    TibialRidge,
   },
   read_dataset,
 };
@@ -29,6 +30,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     &BoneFlare,
     &JointMaskStrips,
     &BoneContours,
+    &GigaKneeFeatures,
   ];
 
   let exporter = Exporter::new(
