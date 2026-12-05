@@ -8,6 +8,20 @@ pub fn band_range(length: usize, count: usize, band: usize) -> Range<usize> {
   boundary(band)..boundary(band + 1)
 }
 
+pub fn interpolate(points: &[(f64, f64)], position: f64) -> f64 {
+  let right = points.partition_point(|&(x, _)| x < position);
+  if right == 0 {
+    return points[0].1;
+  }
+  if right == points.len() {
+    return points[right - 1].1;
+  }
+  let [(left_position, left_value), (right_position, right_value)] =
+    [points[right - 1], points[right]];
+  let fraction = (position - left_position) / (right_position - left_position);
+  left_value + fraction * (right_value - left_value)
+}
+
 pub fn bone_cross_section(pixels: &[u8], row: usize) -> (usize, usize) {
   let image_width = MASK_WIDTH as usize;
   let mut width = 0;
