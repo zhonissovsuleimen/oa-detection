@@ -1,7 +1,10 @@
 use feature_extraction::{
   FeatureSet,
   exporter::Exporter,
-  features::{GapWidthBands, GapWidthCounts, GapWidthProportions, MaskAreaStats},
+  features::{
+    GapWidthBands, GapWidthCounts, GapWidthProportions, MaskAreaStats, NarrowGapPatches,
+    NearestGapPatches,
+  },
   read_dataset,
 };
 use std::path::Path;
@@ -14,6 +17,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     &GapWidthCounts,
     &GapWidthBands,
     &GapWidthProportions,
+    &NarrowGapPatches,
+    &NearestGapPatches,
   ];
 
   let exporter = Exporter::new(
