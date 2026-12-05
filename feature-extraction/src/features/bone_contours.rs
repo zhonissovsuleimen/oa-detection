@@ -29,12 +29,8 @@ impl FeatureSet for BoneContours {
       let mut tibia_bend = Vec::new();
       let start = SLICES_PER_KNEE * start_percent / 100;
       let end = SLICES_PER_KNEE * end_percent / 100;
-      let width = MASK_WIDTH as usize;
       for slice in slices[start..end].iter().step_by(SLICE_STEP) {
-        let pixels = slice.image.as_raw();
-        let profile: Vec<_> = (width / 6..width - width / 6)
-          .map(|x| column_edges(pixels, x))
-          .collect();
+        let profile = joint_edges(slice.image.as_raw());
         let mut femur_deviations = Vec::new();
         let mut tibia_deviations = Vec::new();
         for window in profile.windows(ROUGHNESS_WINDOW) {
@@ -75,11 +71,11 @@ impl FeatureSet for BoneContours {
   }
 }
 
-const CONTOUR_SLICE_BANDS_PERCENT: [(&str, usize, usize); 2] =
+pub(super) const CONTOUR_SLICE_BANDS_PERCENT: [(&str, usize, usize); 2] =
   [("first", 25, 45), ("last", 55, 75)];
 const ROUGHNESS_WINDOW: usize = 11;
 const BEND_WINDOW: usize = 37;
-const SLICE_STEP: usize = 4;
+pub(super) const SLICE_STEP: usize = 4;
 const MIN_BONE_RUN_PIXELS: usize = 8;
 const SHAPE_COLUMNS: [&str; 8] = [
   "femur_roughness_p50",
@@ -93,9 +89,16 @@ const SHAPE_COLUMNS: [&str; 8] = [
 ];
 
 #[derive(Clone, Copy)]
-struct Edges {
-  femur: usize,
-  tibia: usize,
+pub(super) struct Edges {
+  pub(super) femur: usize,
+  pub(super) tibia: usize,
+}
+
+pub(super) fn joint_edges(pixels: &[u8]) -> Vec<Option<Edges>> {
+  let width = MASK_WIDTH as usize;
+  (width / 6..width - width / 6)
+    .map(|x| column_edges(pixels, x))
+    .collect()
 }
 
 fn column_edges(pixels: &[u8], column: usize) -> Option<Edges> {
@@ -143,7 +146,7 @@ fn deviation(left: usize, mid: usize, right: usize) -> f32 {
   (2 * mid).abs_diff(left + right) as f32 / 2.0
 }
 
-fn percentile(values: &mut [f32], percent: usize) -> Option<f32> {
+pub(super) fn percentile(values: &mut [f32], percent: usize) -> Option<f32> {
   if values.is_empty() {
     return None;
   }
