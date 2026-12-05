@@ -1,3 +1,4 @@
+mod bone_contours;
 mod bone_flare;
 mod bone_profile_and_gap_patches;
 mod bone_profile_near_gap;
@@ -11,7 +12,9 @@ mod mask_area_stats;
 mod narrow_gap_patches;
 mod nearest_gap_patches;
 mod shared;
+mod tibial_ridge;
 
+pub use bone_contours::BoneContours;
 pub use bone_flare::BoneFlare;
 pub use bone_profile_and_gap_patches::BoneProfileAndGapPatches;
 pub use bone_profile_near_gap::BoneProfileNearGap;
@@ -24,3 +27,4 @@ pub use gap_width_proportions::GapWidthProportions;
 pub use mask_area_stats::MaskAreaStats;
 pub use narrow_gap_patches::NarrowGapPatches;
 pub use nearest_gap_patches::NearestGapPatches;
+pub use tibial_ridge::TibialRidge;
