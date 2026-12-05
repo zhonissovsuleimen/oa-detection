@@ -1,3 +1,7 @@
+mod bone_flare;
+mod bone_profile_and_gap_patches;
+mod bone_profile_near_gap;
+mod bone_widths_fixed_rows;
 mod gap_width_bands;
 mod gap_width_counts;
 mod gap_width_proportions;
@@ -6,6 +10,10 @@ mod narrow_gap_patches;
 mod nearest_gap_patches;
 mod shared;
 
+pub use bone_flare::BoneFlare;
+pub use bone_profile_and_gap_patches::BoneProfileAndGapPatches;
+pub use bone_profile_near_gap::BoneProfileNearGap;
+pub use bone_widths_fixed_rows::BoneWidthsFixedRows;
 pub use gap_width_bands::GapWidthBands;
 pub use gap_width_counts::GapWidthCounts;
 pub use gap_width_proportions::GapWidthProportions;
