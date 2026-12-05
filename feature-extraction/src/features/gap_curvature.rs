@@ -1,4 +1,4 @@
-use super::shared::surface_grid::{COMPARTMENTS, SurfaceGrid};
+use super::shared::surface_grid::{COMPARTMENTS, SurfaceGrid, interpolated_percentile};
 use crate::{FeatureSet, Slice};
 
 pub struct GapCurvature;
@@ -122,11 +122,4 @@ fn solve_system(mut matrix: [[f64; 7]; 6]) -> Option<[f64; 6]> {
     }
   }
   Some(matrix.map(|row| row[6]))
-}
-
-fn interpolated_percentile(sorted: &[f64], fraction: f64) -> f64 {
-  let position = (sorted.len() - 1) as f64 * fraction;
-  let lower_value = sorted[position.floor() as usize];
-  let upper_value = sorted[position.ceil() as usize];
-  lower_value + (upper_value - lower_value) * position.fract()
 }

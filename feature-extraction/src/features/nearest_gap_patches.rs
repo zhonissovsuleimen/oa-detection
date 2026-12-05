@@ -11,50 +11,58 @@ impl FeatureSet for NearestGapPatches {
   }
 
   fn feature_names(&self) -> Vec<String> {
-    let mut names = Vec::new();
-    for (band, _, _) in COMPARTMENTS {
-      for threshold in PATCH_THRESHOLDS {
-        for measure in NEAREST_PATCH_COLUMNS {
-          names.push(format!("nearest_gap_{band}_{threshold}px_{measure}"));
-        }
-      }
-    }
-    names
+    nearest_patch_names(PATCH_THRESHOLDS)
   }
 
   fn extract(&self, slices: &[Slice]) -> Vec<Option<f32>> {
-    let grid = SurfaceGrid::new(slices, false);
-    let nearest = nearest_distances(&grid);
-    let mut values = Vec::new();
-    for (_, first, last) in COMPARTMENTS {
-      let mut widths = Vec::new();
-      for (row, &position) in nearest.iter().zip(&grid.slice_positions) {
-        if (first..=last).contains(&position) {
-          widths.extend_from_slice(row);
-        }
-      }
-      let observed = widths.iter().flatten().count();
-      for threshold in PATCH_THRESHOLDS {
-        if observed == 0 {
-          values.extend([None; NEAREST_PATCH_COLUMNS.len()]);
-          continue;
-        }
-        let threshold = threshold as f64;
-        let narrow = widths
-          .iter()
-          .flatten()
-          .filter(|&&width| width <= threshold)
-          .count();
-        let (size, span) = patch_extent(&widths, JOINT_WINDOW_COLUMNS, threshold);
-        values.extend([
-          Some(narrow as f32 / observed as f32),
-          Some(size as f32 / observed as f32),
-          Some(span as f32 / (widths.len() / JOINT_WINDOW_COLUMNS) as f32),
-        ]);
+    nearest_patch_values(slices, PATCH_THRESHOLDS)
+  }
+}
+
+pub(super) fn nearest_patch_names(thresholds: [usize; 3]) -> Vec<String> {
+  let mut names = Vec::new();
+  for (band, _, _) in COMPARTMENTS {
+    for threshold in thresholds {
+      for measure in NEAREST_PATCH_COLUMNS {
+        names.push(format!("nearest_gap_{band}_{threshold}px_{measure}"));
       }
     }
-    values
   }
+  names
+}
+
+pub(super) fn nearest_patch_values(slices: &[Slice], thresholds: [usize; 3]) -> Vec<Option<f32>> {
+  let grid = SurfaceGrid::new(slices, false);
+  let nearest = nearest_distances(&grid);
+  let mut values = Vec::new();
+  for (_, first, last) in COMPARTMENTS {
+    let mut widths = Vec::new();
+    for (row, &position) in nearest.iter().zip(&grid.slice_positions) {
+      if (first..=last).contains(&position) {
+        widths.extend_from_slice(row);
+      }
+    }
+    let observed = widths.iter().flatten().count();
+    for threshold in thresholds {
+      if observed == 0 {
+        values.extend([None; NEAREST_PATCH_COLUMNS.len()]);
+        continue;
+      }
+      let threshold = threshold as f64;
+      let narrow = widths
+        .iter()
+        .flatten()
+        .filter(|&&width| width <= threshold)
+        .count();
+      let (size, span) = patch_extent(&widths, JOINT_WINDOW_COLUMNS, threshold);
+      values.extend([
+        Some(narrow as f32 / observed as f32),
+        Some(size as f32 / observed as f32),
+        Some(span as f32 / (widths.len() / JOINT_WINDOW_COLUMNS) as f32),
+      ]);
+    }
+  }
+  values
 }
 
 const SLICE_STEP: f64 = 4.0;
@@ -64,14 +72,12 @@ const COLUMN_RADIUS: usize = 4;
 const NEAREST_PATCH_COLUMNS: [&str; 3] =
   ["observed_fraction", "largest_patch_fraction", "slice_span"];
 
-fn nearest_distances(grid: &SurfaceGrid) -> Vec<[Option<f64>; JOINT_WINDOW_COLUMNS]> {
+pub(super) fn nearest_distances(grid: &SurfaceGrid) -> Vec<[Option<f64>; JOINT_WINDOW_COLUMNS]> {
   let mut pairs = Vec::new();
   for row in &grid.rows {
     let mut row_pairs = [None; JOINT_WINDOW_COLUMNS];
     for (pair, point) in row_pairs.iter_mut().zip(&row[grid.joint_columns()]) {
-      if let (Some(bottom), Some(width)) = (point.tibial_top_row, point.gap_width_px) {
-        *pair = Some(((bottom - width) as f64, bottom as f64));
-      }
+      *pair = point.facing_rows();
     }
     pairs.push(row_pairs);
   }

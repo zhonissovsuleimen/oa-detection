@@ -15,6 +15,13 @@ pub struct SurfacePoint {
   pub tibial_top_row: Option<usize>,
 }
 
+impl SurfacePoint {
+  pub fn facing_rows(&self) -> Option<(f64, f64)> {
+    let bottom = self.tibial_top_row?;
+    Some(((bottom - self.gap_width_px?) as f64, bottom as f64))
+  }
+}
+
 pub struct SurfaceGrid {
   pub rows: Vec<Vec<SurfacePoint>>,
   pub slice_positions: Vec<f64>,
@@ -108,15 +115,24 @@ impl SurfaceGrid {
   }
 
   pub fn gap_widths_in_band(&self, first: f64, last: f64) -> Vec<Option<usize>> {
-    let mut widths = Vec::new();
-    for (row, &position) in self.rows.iter().zip(&self.slice_positions) {
-      if (first..=last).contains(&position) {
-        for point in &row[self.joint_columns()] {
-          widths.push(point.gap_width_px);
-        }
-      }
-    }
-    widths
+    self
+      .rows_in_band(first, last)
+      .flat_map(|(_, row)| row.iter().map(|point| point.gap_width_px))
+      .collect()
+  }
+
+  pub fn rows_in_band(
+    &self,
+    first: f64,
+    last: f64,
+  ) -> impl Iterator<Item = (usize, &[SurfacePoint])> {
+    self
+      .rows
+      .iter()
+      .zip(&self.slice_positions)
+      .enumerate()
+      .filter(move |&(_, (_, &position))| (first..=last).contains(&position))
+      .map(|(index, (row, _))| (index, &row[self.joint_columns()]))
   }
 }
 
@@ -254,4 +270,11 @@ pub fn median(values: &mut [f64]) -> Option<f64> {
   let lower_middle = (values.len() - 1) / 2;
   let upper_middle = values.len() / 2;
   Some((values[lower_middle] + values[upper_middle]) * 0.5)
+}
+
+pub fn interpolated_percentile(sorted: &[f64], fraction: f64) -> f64 {
+  let position = (sorted.len() - 1) as f64 * fraction;
+  let lower = sorted[position.floor() as usize];
+  let upper = sorted[position.ceil() as usize];
+  lower + (upper - lower) * position.fract()
 }
