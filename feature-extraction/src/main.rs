@@ -2,8 +2,9 @@ use feature_extraction::{
   FeatureSet,
   exporter::Exporter,
   features::{
-    BoneFlare, BoneProfileAndGapPatches, BoneProfileNearGap, BoneWidthsFixedRows, GapWidthBands,
-    GapWidthCounts, GapWidthProportions, MaskAreaStats, NarrowGapPatches, NearestGapPatches,
+    BoneFlare, BoneProfileAndGapPatches, BoneProfileNearGap, BoneWidthsFixedRows, GapCurvature,
+    GapThresholdSweep, GapWidthBands, GapWidthCounts, GapWidthProportions, MaskAreaStats,
+    NarrowGapPatches, NearestGapPatches,
   },
   read_dataset,
 };
@@ -22,6 +23,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     &BoneWidthsFixedRows,
     &NarrowGapPatches,
     &NearestGapPatches,
+    &GapThresholdSweep,
+    &GapCurvature,
     &BoneFlare,
   ];
 
