@@ -1,5 +1,5 @@
-use crate::consts::DATASET_PATH;
-use image::GrayImage;
+use crate::consts::{DATASET_PATH, MASK_HEIGHT, MASK_WIDTH, SLICES_PER_KNEE};
+use image::{DynamicImage, GrayImage};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
@@ -46,15 +46,34 @@ pub fn read_dataset() -> ReadResult<impl Iterator<Item = ReadResult<Patient>>> {
     patients.entry(id).or_default().push((number, path));
   }
 
-  Ok(patients.into_iter().map(|(id, mut paths)| {
-    paths.sort_by_key(|(number, _)| *number);
-    let slices = paths
-      .into_iter()
-      .map(|(number, path)| {
-        let image = image::open(path)?.into_luma8();
-        Ok(Slice { number, image })
-      })
-      .collect::<Result<_, image::ImageError>>()?;
-    Ok(Patient { id, slices })
-  }))
+  let knees = patients
+    .into_iter()
+    .map(|(id, mut paths)| -> ReadResult<Patient> {
+      let slice_count = paths.len();
+      if slice_count != SLICES_PER_KNEE {
+        return Err(
+          format!("Knee {id} has {slice_count} slices, expected {SLICES_PER_KNEE}").into(),
+        );
+      }
+      paths.sort_by_key(|(number, _)| *number);
+      let mut slices = Vec::with_capacity(SLICES_PER_KNEE);
+      for (number, path) in paths {
+        let DynamicImage::ImageLuma8(image) = image::open(&path)? else {
+          return Err(format!("Mask {} must be 8-bit grayscale", path.display()).into());
+        };
+        let (width, height) = image.dimensions();
+        if (width, height) != (MASK_WIDTH, MASK_HEIGHT) {
+          return Err(
+            format!(
+              "Mask {} is {width}x{height}, expected {MASK_WIDTH}x{MASK_HEIGHT}",
+              path.display()
+            )
+            .into(),
+          );
+        }
+        slices.push(Slice { number, image });
+      }
+      Ok(Patient { id, slices })
+    });
+  Ok(knees)
 }

@@ -1,4 +1,4 @@
-use crate::{FeatureSet, Slice};
+use crate::{FeatureSet, Slice, consts::SLICES_PER_KNEE};
 
 pub struct MaskAreaStats;
 
@@ -16,13 +16,9 @@ impl FeatureSet for MaskAreaStats {
   }
 
   fn extract(&self, slices: &[Slice]) -> Vec<Option<f32>> {
-    if slices.is_empty() {
-      return vec![None; 3];
-    }
-
-    let count = slices.len().min(8);
-    let start = (slices.len() - count) / 2;
-    let middle = &slices[start..start + count];
+    const CENTRAL_SLICES: usize = 8;
+    let start = (SLICES_PER_KNEE - CENTRAL_SLICES) / 2;
+    let middle = &slices[start..start + CENTRAL_SLICES];
 
     let mut total = 0;
     let mut min = usize::MAX;
@@ -40,7 +36,7 @@ impl FeatureSet for MaskAreaStats {
     }
 
     vec![
-      Some(total as f32 / count as f32),
+      Some(total as f32 / CENTRAL_SLICES as f32),
       Some(min as f32),
       Some(max as f32),
     ]
