@@ -27,47 +27,9 @@ impl FeatureSet for JointMaskStrips {
     let grid = SurfaceGrid::new(slices, false);
     const SAMPLE_COUNT: usize = 12;
     const COLUMNS_PER_BAND: usize = SPECTRUM_FREQUENCIES.len() * STRIP_LAYERS.len();
-    const CENTER_REGION: RangeInclusive<f64> = 0.15..=0.85;
-    let center_slice_count = grid
-      .slice_positions
-      .iter()
-      .filter(|position| CENTER_REGION.contains(*position))
-      .count();
-    if center_slice_count < 8 {
-      return vec![None; COMPARTMENTS.len() * COLUMNS_PER_BAND];
-    }
-
-    let mut center_columns = Vec::new();
-    let mut joint_rows = Vec::new();
-    for (row, &position) in grid.rows.iter().zip(&grid.slice_positions) {
-      let mut gaps: Vec<_> = row.iter().filter_map(|point| point.gap_width_px).collect();
-      if gaps.len() < 10 {
-        joint_rows.push(None);
-        continue;
-      }
-      gaps.sort();
-      let cutoff = gaps[(gaps.len() - 1) * 45 / 100];
-      let mut columns = Vec::new();
-      let mut midpoints = Vec::new();
-      for (x, point) in row.iter().enumerate() {
-        if let Some(gap) = point.gap_width_px
-          && gap <= cutoff
-        {
-          columns.push((x * SURFACE_COLUMN_STEP) as f64);
-          midpoints.push(point.tibial_top_row.unwrap() as f64 - gap as f64 / 2.0);
-        }
-      }
-      joint_rows.push(median(&mut midpoints));
-      if CENTER_REGION.contains(&position)
-        && let Some(center) = median(&mut columns)
-      {
-        center_columns.push(center);
-      }
-    }
-    let Some(center_x) = median(&mut center_columns) else {
+    let Some((center_x, joint_rows)) = joint_centers(&grid) else {
       return vec![None; COMPARTMENTS.len() * COLUMNS_PER_BAND];
     };
-    let center_x = (center_x as usize).clamp(92, 292);
     let columns = center_x - STRIP_HALF_WIDTH..center_x + STRIP_HALF_WIDTH;
     let frames: Vec<_> = surface_slices(slices).collect();
     let mut values = Vec::new();
@@ -121,7 +83,49 @@ const STRIP_HALF_WIDTH: usize = 64;
 const STRIP_LAYERS: [&str; 4] = ["above", "center", "below", "contrast"];
 const SPECTRUM_FREQUENCIES: [usize; 2] = [1, 2];
 
-fn strip_mean(frame: &Slice, rows: Range<usize>, columns: Range<usize>) -> f64 {
+pub(super) fn joint_centers(grid: &SurfaceGrid) -> Option<(usize, Vec<Option<f64>>)> {
+  const CENTER_REGION: RangeInclusive<f64> = 0.15..=0.85;
+  let center_slice_count = grid
+    .slice_positions
+    .iter()
+    .filter(|position| CENTER_REGION.contains(*position))
+    .count();
+  if center_slice_count < 8 {
+    return None;
+  }
+
+  let mut center_columns = Vec::new();
+  let mut joint_rows = Vec::new();
+  for (row, &position) in grid.rows.iter().zip(&grid.slice_positions) {
+    let mut gaps: Vec<_> = row.iter().filter_map(|point| point.gap_width_px).collect();
+    if gaps.len() < 10 {
+      joint_rows.push(None);
+      continue;
+    }
+    gaps.sort();
+    let cutoff = gaps[(gaps.len() - 1) * 45 / 100];
+    let mut columns = Vec::new();
+    let mut midpoints = Vec::new();
+    for (x, point) in row.iter().enumerate() {
+      if let Some(gap) = point.gap_width_px
+        && gap <= cutoff
+      {
+        columns.push((x * SURFACE_COLUMN_STEP) as f64);
+        midpoints.push(point.tibial_top_row.unwrap() as f64 - gap as f64 / 2.0);
+      }
+    }
+    joint_rows.push(median(&mut midpoints));
+    if CENTER_REGION.contains(&position)
+      && let Some(center) = median(&mut columns)
+    {
+      center_columns.push(center);
+    }
+  }
+  let center_x = (median(&mut center_columns)? as usize).clamp(92, 292);
+  Some((center_x, joint_rows))
+}
+
+pub(super) fn strip_mean(frame: &Slice, rows: Range<usize>, columns: Range<usize>) -> f64 {
   let width = MASK_WIDTH as usize;
   let raw = frame.image.as_raw();
   let pixel_count = rows.len() * columns.len();
