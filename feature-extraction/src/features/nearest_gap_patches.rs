@@ -4,7 +4,22 @@ use super::shared::surface_grid::{
 };
 use crate::{FeatureSet, Slice};
 
+pub struct NearestGapPatches;
 pub struct RelativeJointClearance;
+
+impl FeatureSet for NearestGapPatches {
+  fn name(&self) -> &str {
+    "nearest_gap_patches"
+  }
+
+  fn feature_names(&self) -> Vec<String> {
+    nearest_patch_names(PATCH_THRESHOLDS)
+  }
+
+  fn extract(&self, slices: &[Slice]) -> Vec<Option<f32>> {
+    nearest_patch_values(slices, PATCH_THRESHOLDS)
+  }
+}
 
 impl FeatureSet for RelativeJointClearance {
   fn name(&self) -> &str {
@@ -108,6 +123,7 @@ pub(super) fn nearest_patch_values(slices: &[Slice], thresholds: [usize; 3]) -> 
 }
 
 const SLICE_STEP: f64 = 4.0;
+const PATCH_THRESHOLDS: [usize; 3] = [6, 9, 13];
 const SLICE_RADIUS: usize = 3;
 const COLUMN_RADIUS: usize = 4;
 const NEAREST_PATCH_COLUMNS: [&str; 3] =
