@@ -6,13 +6,7 @@ use crate::{
 
 pub struct JointMarginShape;
 
-const COLUMNS: [&str; 5] = [
-  "width_ratio_p50",
-  "left_flare_p50",
-  "left_flare_p90",
-  "right_flare_p50",
-  "right_flare_p90",
-];
+const COLUMNS: [&str; 3] = ["width_ratio_p50", "left_flare_p90", "right_flare_p90"];
 
 impl FeatureSet for JointMarginShape {
   fn name(&self) -> &str {
@@ -85,9 +79,7 @@ impl FeatureSet for JointMarginShape {
       for [mut ratios, mut lefts, mut rights] in measures {
         values.extend([
           percentile(&mut ratios, 50),
-          percentile(&mut lefts, 50),
           percentile(&mut lefts, 90),
-          percentile(&mut rights, 50),
           percentile(&mut rights, 90),
         ]);
       }

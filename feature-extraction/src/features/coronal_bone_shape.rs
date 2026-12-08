@@ -7,132 +7,121 @@ use crate::{
   consts::{BRIGHT_MASK_PIXEL, MASK_HEIGHT, MASK_WIDTH},
 };
 
-pub struct CoronalBoneShape;
+pub struct CompactCoronalShape;
 
 const PLANES: usize = 37;
 const DEPTHS: usize = 26;
-const WIDTH_DEPTHS: [usize; 7] = [0, 2, 4, 7, 12, 19, 25];
 const WIDTH_BANDS: usize = 6;
 const SHAPE_BANDS: usize = 5;
-const CHORDS: [(usize, usize); 5] = [(0, 7), (2, 12), (5, 18), (0, 16), (1, 23)];
-const BENDS: [(usize, usize, usize); 4] = [(0, 5, 1), (0, 6, 2), (2, 9, 3), (6, 14, 4)];
-const PEAK_PERCENTILES: [usize; 4] = [25, 50, 75, 90];
 const SIDES: [&str; 2] = ["first", "last"];
+const COMPACT_COLUMNS: [&str; 10] = [
+  "coronal_tibial_bulge_depth_3_24px_band2_first",
+  "coronal_tibial_bulge_depth_3_24px_band2_last",
+  "coronal_tibial_bend_3_21px_stride3px_band2_first",
+  "coronal_tibial_bend_3_21px_stride3px_band2_last",
+  "coronal_femoral_peak_3_24px_p90_first",
+  "coronal_femoral_peak_3_24px_p90_last",
+  "coronal_tibial_width_band2_depth_mean",
+  "coronal_tibial_width_band5_depth_mean",
+  "tibial_taper_first",
+  "tibial_taper_last",
+];
 type Edges = [[[f64; 2]; DEPTHS]; PLANES];
 
-impl FeatureSet for CoronalBoneShape {
+impl FeatureSet for CompactCoronalShape {
   fn name(&self) -> &str {
-    "coronal_bone_shape"
+    "compact_coronal_shape"
   }
 
   fn feature_names(&self) -> Vec<String> {
-    let mut names = Vec::new();
-    for band in 1..=WIDTH_BANDS {
-      for depth in WIDTH_DEPTHS {
-        names.push(format!(
-          "coronal_tibial_width_band{band}_depth{}px",
-          3 * (depth + 1)
-        ));
-      }
-    }
-    for (first, last) in CHORDS {
-      let range = format!("{}_{}px", 3 * (first + 1), 3 * (last + 1));
-      for band in 1..=SHAPE_BANDS {
-        for side in SIDES {
-          names.push(format!(
-            "coronal_tibial_bulge_depth_{range}_band{band}_{side}"
-          ));
-        }
-      }
-    }
-    for (first, last, step) in BENDS {
-      for band in 1..=SHAPE_BANDS {
-        for side in SIDES {
-          names.push(format!(
-            "coronal_tibial_bend_{}_{}px_stride{}px_band{band}_{side}",
-            3 * (first + 1),
-            3 * (last + 2 * step),
-            3 * step
-          ));
-        }
-      }
-    }
-    for (first, last) in CHORDS {
-      let range = format!("{}_{}px", 3 * (first + 1), 3 * (last + 1));
-      for p in PEAK_PERCENTILES {
-        for side in SIDES {
-          names.push(format!("coronal_femoral_peak_{range}_p{p}_{side}"));
-        }
-      }
-    }
-    names
+    COMPACT_COLUMNS
+      .iter()
+      .map(|name| name.to_string())
+      .collect()
   }
 
   fn extract(&self, slices: &[Slice]) -> Vec<Option<f32>> {
-    const TIBIAL_COLUMNS: usize =
-      WIDTH_BANDS * WIDTH_DEPTHS.len() + 2 * SHAPE_BANDS * (CHORDS.len() + BENDS.len());
-    const FEMORAL_COLUMNS: usize = CHORDS.len() * PEAK_PERCENTILES.len() * 2;
+    let mut values = vec![None; COMPACT_COLUMNS.len()];
     let Some([tibia, femur]) = registered_edges(slices) else {
-      return vec![None; TIBIAL_COLUMNS + FEMORAL_COLUMNS];
+      return values;
     };
-    let mut values = Vec::new();
+    let (chord_start, chord_end) = (0, 7);
     if let Some(mut edges) = tibia {
-      for band in 0..WIDTH_BANDS {
-        let planes = &edges[band_range(PLANES, WIDTH_BANDS, band)];
-        for depth in WIDTH_DEPTHS {
-          let width: f64 = planes.iter().map(|p| p[depth][1] - p[depth][0]).sum();
-          values.push(Some((width / planes.len() as f64) as f32));
-        }
+      for (i, band) in [1, 4].into_iter().enumerate() {
+        let mut widths: Vec<_> = edges[band_range(PLANES, WIDTH_BANDS, band)]
+          .iter()
+          .map(|plane| plane.iter().map(|[left, right]| right - left).sum::<f64>() / DEPTHS as f64)
+          .collect();
+        widths.sort_unstable_by(f64::total_cmp);
+        values[6 + i] = Some(interpolated_percentile(&widths, 0.5) as f32);
+      }
+      let flare = std::array::from_fn::<_, WIDTH_BANDS, _>(|band| {
+        let mut offsets: Vec<_> = edges[band_range(PLANES, WIDTH_BANDS, band)]
+          .iter()
+          .map(|plane| {
+            let mean_edge = |range: std::ops::Range<usize>| {
+              let n = range.len() as f64;
+              plane[range].iter().fold([0.0; 2], |sum, &[left, right]| {
+                [sum[0] + left / n, sum[1] + right / n]
+              })
+            };
+            let [near_left, near_right] = mean_edge(0..4);
+            let [mid_left, mid_right] = mean_edge(6..10);
+            let [deep_left, deep_right] = mean_edge(13..19);
+            let width = (deep_right - deep_left).max(8.0);
+            // Extrapolate the mid-to-deep slope toward the joint, then measure the excess.
+            let left = (mid_left - (deep_left - mid_left) * 0.75 - near_left) / width;
+            let right = (near_right - (mid_right - (deep_right - mid_right) * 0.75)) / width;
+            left + right
+          })
+          .collect();
+        offsets.sort_unstable_by(f64::total_cmp);
+        interpolated_percentile(&offsets, 0.90) as f32
+      });
+      for (i, half) in flare.chunks_exact(WIDTH_BANDS / 2).enumerate() {
+        values[8 + i] =
+          Some((half.iter().map(|&v| f64::from(v)).sum::<f64>() / half.len() as f64) as f32);
       }
       normalize_margins(&mut edges);
-      for (first, last) in CHORDS {
-        let depths = edges.map(|plane| [0, 1].map(|side| chord_peak(&plane, side, first, last).1));
-        for band in 0..SHAPE_BANDS {
-          let planes = &depths[band_range(PLANES, SHAPE_BANDS, band)];
-          for side in 0..SIDES.len() {
-            let depth: f64 = planes.iter().map(|p| p[side]).sum();
-            values.push(Some((depth / planes.len() as f64) as f32));
-          }
-        }
+      let planes = &edges[band_range(PLANES, SHAPE_BANDS, 1)];
+      let (bend_start, bend_end, step) = (0, 5, 1);
+      for side in 0..SIDES.len() {
+        let depth: f64 = planes
+          .iter()
+          .map(|plane| chord_peak(plane, side, chord_start, chord_end).1)
+          .sum();
+        values[side] = Some((depth / planes.len() as f64) as f32);
+        values[2 + side] = Some(mean_bend(planes, bend_start, bend_end, step, side) as f32);
       }
-      for (first, last, step) in BENDS {
-        for band in 0..SHAPE_BANDS {
-          let planes = &edges[band_range(PLANES, SHAPE_BANDS, band)];
-          for side in 0..SIDES.len() {
-            let mut bend = 0.0;
-            for plane in planes {
-              for depth in first..last {
-                bend += (plane[depth + 2 * step][side] + plane[depth][side]
-                  - 2.0 * plane[depth + step][side])
-                  .abs();
-              }
-            }
-            values.push(Some((bend / ((last - first) * planes.len()) as f64) as f32));
-          }
-        }
-      }
-    } else {
-      values.extend([None; TIBIAL_COLUMNS]);
     }
     if let Some(mut edges) = femur {
       normalize_margins(&mut edges);
-      for (first, last) in CHORDS {
-        let peaks = [0, 1].map(|side| {
-          let mut peaks = edges.map(|plane| chord_peak(&plane, side, first, last).0);
-          peaks.sort_unstable_by(f64::total_cmp);
-          peaks
-        });
-        for p in PEAK_PERCENTILES {
-          for side in &peaks {
-            values.push(Some(interpolated_percentile(side, p as f64 / 100.0) as f32));
-          }
-        }
+      for side in 0..SIDES.len() {
+        let mut peaks = edges.map(|plane| chord_peak(&plane, side, chord_start, chord_end).0);
+        peaks.sort_unstable_by(f64::total_cmp);
+        values[4 + side] = Some(interpolated_percentile(&peaks, 0.9) as f32);
       }
-    } else {
-      values.extend([None; FEMORAL_COLUMNS]);
     }
     values
   }
+}
+
+fn mean_bend(
+  planes: &[[[f64; 2]; DEPTHS]],
+  first: usize,
+  last: usize,
+  step: usize,
+  side: usize,
+) -> f64 {
+  let mut bend = 0.0;
+  for plane in planes {
+    for depth in first..last {
+      bend += (plane[depth + 2 * step][side] + plane[depth][side]
+        - 2.0 * plane[depth + step][side])
+        .abs();
+    }
+  }
+  bend / ((last - first) * planes.len()) as f64
 }
 
 fn normalize_margins(edges: &mut Edges) {
