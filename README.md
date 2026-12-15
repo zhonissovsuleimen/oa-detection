@@ -15,4 +15,13 @@ cd feature-extraction
 cargo run --release
 ```
 
-This regenerates `baseline_kl_grade.arff` and `two_year_oa_status.arff` under `feature_exports/<feature_set>/`. Open these files in Weka for model training and evaluation. To export the compact subset, run `cargo run --release -- --compact`.
+This regenerates `baseline_kl_grade.arff` and `two_year_oa_status.arff` under `feature_exports/<feature_set>/`. 
+
+
+## Run the models in Weka Explorer
+
+1. Open Weka and select Explorer.
+2. In Preprocess, click Open file and select the corresponding .arff file.
+3. Go to Classify. Click Choose, expand functions, and select SMO.
+4. Under Test options, select Cross-validation and set Folds to 10. In the class dropdown below Test options, select V00XRKL.
+5. Click Start. In Classifier output, scroll to Detailed Accuracy By Class for precision, recall, and F-measure (F1), and Confusion Matrix.
